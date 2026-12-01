@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TECLA — Spanish + Typing</title>
+<style>
+:root{--neon:#39ff6a;--cyan:#38e8ff;--amber:#ffd84a;--red:#ff5f6d}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden}
+body{margin:0;background:#000;color:#d8ffe2;font-family:"Segoe UI",system-ui,sans-serif;display:flex;justify-content:center;padding:8px}
+#game{width:100%;max-width:1180px;height:100%;min-height:0;display:flex;flex-direction:column;gap:8px}
+h1{margin:0;font-family:Consolas,"Courier New",monospace;letter-spacing:.18em;font-size:clamp(18px,3.2vw,28px);color:var(--neon);text-shadow:0 0 12px rgba(57,255,106,.8)}
+.sub{font-size:12px;color:#7fbf92;margin-top:2px}
+#top{display:flex;justify-content:space-between;align-items:flex-end;gap:8px 12px;flex-wrap:wrap;flex:0 0 auto}
+#hud{display:flex;gap:8px;flex-wrap:wrap}
+.stat{border:1px solid rgba(57,255,106,.5);background:rgba(2,16,8,.9);border-radius:8px;padding:4px 10px;min-width:74px;box-shadow:0 0 10px rgba(57,255,106,.15)}
+.stat span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#7fbf92}
+.stat b{font-family:Consolas,"Courier New",monospace;font-size:17px;color:#eafff0}
+#sLives{color:var(--red)}
+#wrap{position:relative;flex:1 1 auto;min-height:180px;border:2px solid var(--neon);border-radius:14px;overflow:hidden;background:#000;box-shadow:0 0 26px rgba(57,255,106,.45),inset 0 0 40px rgba(57,255,106,.12)}
+canvas{display:block;width:100%;height:100%}
+#scan{position:absolute;inset:0;pointer-events:none;z-index:2;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0,rgba(0,0,0,0) 2px,rgba(0,0,0,.16) 3px)}
+#vig{position:absolute;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 62%,rgba(0,0,0,.5) 100%)}
+.overlay{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(0,8,3,.72);text-align:center;padding:16px;overflow:auto;z-index:5}
+.overlay.show{display:flex}
+.overlay h2{margin:0;font-family:Consolas,"Courier New",monospace;letter-spacing:.14em;font-size:clamp(24px,5vw,44px);color:var(--neon);text-shadow:0 0 16px rgba(57,255,106,.9)}
+.overlay p{margin:0;max-width:560px;color:#cfeedd}
+.opts{display:grid;gap:8px;text-align:left;font-size:14px;background:rgba(2,16,8,.85);border:1px solid rgba(57,255,106,.4);border-radius:10px;padding:12px 16px}
+.opts label{display:flex;gap:8px;align-items:center;cursor:pointer}
+select{background:#04140a;color:#eafff0;border:1px solid var(--neon);border-radius:6px;padding:4px 6px;font-size:14px}
+button{font-family:Consolas,"Courier New",monospace;font-size:16px;letter-spacing:.1em;color:#001a08;background:var(--neon);border:0;border-radius:8px;padding:10px 22px;cursor:pointer;box-shadow:0 0 16px rgba(57,255,106,.7)}
+button.alt{background:transparent;color:var(--neon);border:1px solid var(--neon);box-shadow:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:640px}
+.chip{font-size:13px;border-radius:999px;padding:3px 10px;border:1px solid rgba(57,255,106,.6);background:rgba(2,16,8,.9)}
+.chip.bad{border-color:rgba(255,95,109,.7);color:#ffc9ce}
+.chip b{color:var(--cyan)}
+.k{font-size:12px;color:#8fc9a2}
+    .study-card{width:min(560px,94%);border:1px solid rgba(56,232,255,.6);border-radius:14px;background:rgba(2,16,8,.96);padding:20px;box-shadow:0 0 24px rgba(56,232,255,.2)}
+    .study-card .prompt{font:bold clamp(30px,6vw,48px) Consolas,monospace;color:var(--cyan);margin:14px 0;text-shadow:0 0 14px rgba(56,232,255,.6);animation:studyDrop 1.2s ease-out both}
+    @keyframes studyDrop{from{transform:translateY(-65px);opacity:.2}to{transform:translateY(0);opacity:1}}
+    .study-card input{width:min(420px,100%);padding:12px;border:1px solid var(--neon);border-radius:8px;background:#001a08;color:#fff;font-size:20px;text-align:center;outline:none}
+    .study-feedback{min-height:24px;color:var(--amber);font-size:14px}
+    .study-meta{display:flex;justify-content:space-between;gap:12px;color:#8fc9a2;font-size:12px}
+    .study-clock{font:bold 20px Consolas,monospace;color:var(--amber)}
+    .opts select{margin-left:6px}
+
+/* One-line word + meaning bar, sits between the header and the game frame */
+.learn-panel{flex:0 0 46px;height:46px;min-height:0;padding:0 16px;border:1px solid rgba(56,232,255,.55);border-radius:12px;background:linear-gradient(135deg,rgba(3,25,15,.98),rgba(0,12,20,.98));box-shadow:0 0 18px rgba(56,232,255,.14);display:flex;align-items:center;justify-content:center;gap:12px;white-space:nowrap;overflow:hidden;width:100%}
+.learn-label{flex:0 0 auto;font:bold 12px Consolas,monospace;letter-spacing:.16em;color:var(--neon)}
+.learn-word,.learn-sep,.learn-meaning{font:bold clamp(16px,2.6vw,24px) Consolas,"Courier New",monospace;color:#fff;line-height:1.2}
+.learn-word,.learn-sep{flex:0 0 auto}
+.learn-meaning{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+
+/* Background picker (top-right corner of the game frame) */
+#bgPick{position:absolute;top:8px;right:8px;z-index:6;display:flex;align-items:center;gap:6px;background:rgba(2,16,8,.8);border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:3px 8px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#cfeedd}
+#bgPick select{font-size:12px;padding:2px 4px}
+
+@media(max-width:700px){
+  body{padding:5px}
+  #game{gap:5px}
+  #top{align-items:flex-start}
+  .stat{padding:2px 6px;min-width:54px}
+  .stat b{font-size:13px}
+  .sub{font-size:10px}
+  .learn-panel{flex-basis:38px;height:38px;padding:0 8px;gap:8px}
+  .learn-label{font-size:10px}
+  .learn-word,.learn-sep,.learn-meaning{font-size:15px}
+}
+@media(max-height:700px){
+  body{padding:5px}
+  #game{gap:5px}
+  h1{font-size:20px}
+  .sub{font-size:10px}
+  .stat{padding:2px 6px}
+  .stat b{font-size:14px}
+  .learn-panel{flex-basis:38px;height:38px}
+}
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="top">
+    <div>
+      <h1>TECLA</h1>
+      <div class="sub">Learn Spanish. Build typing confidence. One word at a time.</div>
+    </div>
+    <div id="hud">
+      <div class="stat"><span>Puntos · Score</span><b id="sScore">0</b></div>
+      <div class="stat"><span>Nivel · Level</span><b id="sLevel">1</b></div>
+      <div class="stat"><span>Tema · Topic</span><b id="sTopic" style="font-size:12px">Alfabeto</b></div>
+      <div class="stat"><span>Tiempo · Time</span><b id="sTimer">9.0s</b></div>
+      <div class="stat"><span>Vidas · Lives</span><b id="sLives">♥♥♥♥♥</b></div>
+      <div class="stat"><span>Progreso</span><b id="sProgress">0/8</b></div>
+      <div class="stat"><span>Racha · Streak</span><b id="sStreak">0</b></div>
+      <div class="stat"><span>WPM</span><b id="sWpm">0</b></div>
+      <div class="stat"><span>Precisión</span><b id="sAcc">100%</b></div>
+    </div>
+  </div>
+
+  <div id="learnPanel" class="learn-panel" aria-live="polite">
+    <span class="learn-label" id="learnLabel">¡LISTO!</span>
+    <span class="learn-word" id="learnWord">TECLA</span>
+    <span class="learn-sep" id="learnSep">·</span>
+    <span class="learn-meaning" id="learnMeaning">Type a word to learn its meaning</span>
+  </div>
+
+  <div id="wrap">
+    <canvas id="cv"></canvas>
+    <div id="scan"></div><div id="vig"></div>
+
+    <div id="bgPick">
+      <span>Fondo · Background</span>
+      <select id="bgSel">
+        <option value="matrix">Matrix (original)</option>
+        <option value="bowling">Neon Bowling Alley</option>
+        <option value="disco">Disco Party</option>
+      </select>
+    </div>
+
+    <div id="menu" class="overlay show">
+      <h2>TECLA</h2>
+      <p>Learn Spanish while building your typing skills. Type each falling letter or word before time runs out. Earn streaks, unlock topics, and learn from every word.</p>
+      <div class="opts">
+        <label>Starting level
+          <select id="optLevel">
+            <option value="1">1 · Alfabeto (alphabet)</option>
+            <option value="2">2 · Saludos, familia y ropa</option>
+            <option value="3">3 · Números, colores y comida</option>
+            <option value="4">4 · Casa, ciudad y vida diaria</option>
+            <option value="5">5 · Acentos y frases</option>
+          </select>
+        </label>
+        <label>Daily study time
+          <select id="optStudyTime">
+            <option value="5">5 minutes</option><option value="10" selected>10 minutes</option>
+            <option value="15">15 minutes</option><option value="20">20 minutes</option>
+            <option value="25">25 minutes</option><option value="30">30 minutes</option>
+            <option value="35">35 minutes</option><option value="40">40 minutes</option>
+            <option value="45">45 minutes</option><option value="50">50 minutes</option>
+            <option value="55">55 minutes</option><option value="60">60 minutes</option>
+            <option value="0">No session limit</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="optHint" checked> Show English meaning under each word</label>
+        <label><input type="checkbox" id="optVoice" checked> Say the Spanish word out loud when I finish it</label>
+        <label><input type="checkbox" id="optSfx" checked> Sound effects</label>
+        <label><input type="checkbox" id="optStrict"> Require exact accents and ñ (needs a Spanish keyboard layout)</label>
+      </div>
+      <div class="row"><button id="btnStart">JUGAR · PLAY</button></div>
+      <div class="k">Press Enter to start · A wrong key drops your active word · Esc pauses</div>
+    </div>
+
+    <div id="pause" class="overlay">
+      <h2>PAUSA</h2>
+      <div class="row"><button id="btnResume">CONTINUAR</button><button id="btnQuit" class="alt">MENÚ</button></div>
+    </div>
+
+    <div id="over" class="overlay">
+      <h2>FIN DEL JUEGO</h2>
+      <p id="overStats"></p>
+      <div id="learnedBox"><div class="k">Palabras aprendidas · Words you learned</div><div class="chips" id="learned"></div></div>
+      <div id="missedBox"><div class="k">Para repasar · Words to review</div><div class="chips" id="missed"></div></div>
+      <div class="row"><button id="btnStudy" class="alt">STUDY GUIDE</button><button id="btnReview" class="alt">PRACTICAR ERRORES</button><button id="btnNextLevel">NEXT LEVEL</button><button id="btnAgain">OTRA VEZ</button><button id="btnMenu" class="alt">MENÚ</button></div>
+    </div>
+
+    <div id="study" class="overlay">
+      <div class="study-card">
+        <div class="study-meta"><span>STUDY GUIDE · SIN PRISA</span><span class="study-clock" id="studyClock">10:00</span></div>
+        <div class="k" id="studyProgress">Word 1 of 8</div>
+        <div class="prompt" id="studyPrompt">manzana</div>
+        <p>Type the English meaning</p>
+        <input id="studyAnswer" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the meaning in English">
+        <div class="study-feedback" id="studyFeedback"></div>
+        <div class="row"><button id="btnCheckStudy">CHECK ANSWER</button><button id="btnSkipStudy" class="alt">SKIP</button></div>
+        <div class="k">No countdown for each word. Take your time.</div>
+      </div>
+      <div class="row"><button id="btnExitStudy" class="alt">BACK TO RESULTS</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),wrap=$('wrap');
+let W=900,H=460;
+const bg=document.createElement('canvas'),bctx=bg.getContext('2d');
+const base=c=>c.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const rand=(a,b)=>a+Math.random()*(b-a);
+const lerp=(a,b,k)=>a+(b-a)*k;
+const TAU=Math.PI*2;
+const FONT='bold 24px Consolas,"Courier New",monospace';
+const HINT='14px "Segoe UI",system-ui,sans-serif';
+
+const LEVELS=[
+ {name:'Alfabeto',speed:20,gap:4.5,max:3,words:[
+ ['a','letter A'],['b','letter B'],['c','letter C'],['d','letter D'],['e','letter E'],['f','letter F'],['g','letter G'],['h','letter H'],['i','letter I'],['j','letter J'],['k','letter K'],['l','letter L'],['m','letter M'],['n','letter N'],['ñ','letter Ñ'],['o','letter O'],['p','letter P'],['q','letter Q'],['r','letter R'],['s','letter S'],['t','letter T'],['u','letter U'],['v','letter V'],['w','letter W'],['x','letter X'],['y','letter Y'],['z','letter Z']]},
+ {name:'Saludos · Familia · Ropa',speed:24,gap:4,max:3,words:[
+ ['hola','hello'],['adiós','goodbye'],['gracias','thank you'],['por favor','please'],['buenos días','good morning'],['mamá','mom'],['papá','dad'],['hermano','brother'],['hermana','sister'],['abuela','grandmother'],['abuelo','grandfather'],['familia','family'],['camisa','shirt'],['pantalón','pants'],['vestido','dress'],['zapatos','shoes'],['falda','skirt'],['chaqueta','jacket']]},
+ {name:'Números · Colores · Comida',speed:27,gap:3.8,max:4,words:[
+ ['uno','one'],['dos','two'],['tres','three'],['diez','ten'],['veinte','twenty'],['rojo','red'],['azul','blue'],['verde','green'],['amarillo','yellow'],['morado','purple'],['manzana','apple'],['pan','bread'],['agua','water'],['leche','milk'],['queso','cheese'],['arroz','rice'],['pollo','chicken'],['fresa','strawberry']]},
+ {name:'Casa · Ciudad · Vida diaria',speed:30,gap:3.5,max:4,words:[
+ ['casa','house'],['cocina','kitchen'],['ventana','window'],['puerta','door'],['mesa','table'],['silla','chair'],['escuela','school'],['trabajo','work'],['tienda','store'],['calle','street'],['ciudad','city'],['amigo','friend'],['perro','dog'],['libro','book'],['teléfono','telephone'],['mañana','tomorrow'],['noche','night'],['tiempo','time']]},
+ {name:'Acentos · Frases',speed:34,gap:3.3,max:4,words:[
+ ['niño','child'],['año','year'],['español','Spanish'],['canción','song'],['corazón','heart'],['teléfono','phone'],['música','music'],['árbol','tree'],['café','coffee'],['pequeño','small'],['¿cómo estás?','how are you?'],['mucho gusto','nice to meet you'],['hasta luego','see you later'],['me llamo','my name is'],['lo siento','I am sorry'],['de nada','you are welcome']]}
+];
+const PER_LEVEL=8;
+
+/* ---------- state ---------- */
+let state='menu',words=[],target=null,fxs=[],recent=[];
+let lvl=1,lives=5,score=0,streak=0,doneInLevel=0,playTime=0,keys=0,okKeys=0,spawnT=0,shake=0,hudT=0,correctTotal=0;
+let learned=new Map(),missed=new Map(),bossMode=false,bossRemaining=0,bossPool=[],reviewMode=false,reviewQueue=[];
+let hint=true,voice=true,sfx=true,strict=false;
+let levelReady=false,studySourceLevel=1,studyQueue=[],studyIndex=0,studySeconds=600,studyLimit=600,studyCorrect=0,studyExpired=false;
+const curLevel=()=>LEVELS[Math.min(lvl,5)-1];
+const currentTimeLimit=()=>Math.max(3.8,9-Math.floor(correctTotal/3)*.45)*(bossMode?.72:1);
+const curSpeed=()=>Math.min(52,curLevel().speed+(lvl>5?(lvl-5)*2:0)+Math.floor(correctTotal/5)*.8);
+const px=o=>10+o.fx*Math.max(0,W-o.w-20);
+const wh=()=>hint?58:40;
+
+/* word / meaning bar: label, word, separator, meaning */
+function learn(label,word,meaning,sep){
+  $('learnLabel').textContent=label;
+  $('learnWord').textContent=word;
+  $('learnSep').textContent=sep||'·';
+  $('learnMeaning').textContent=meaning;
+}
+
+/* ---------- audio ---------- */
+let ac=null;
+function tone(f,d,type='sine',v=.07,when=0){
+  if(!sfx)return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    const t=ac.currentTime+when,o=ac.createOscillator(),g=ac.createGain();
+    o.type=type;o.frequency.value=f;
+    g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d);
+  }catch(e){}
+}
+function say(t){
+  if(!voice||!('speechSynthesis' in window))return;
+  try{const u=new SpeechSynthesisUtterance(t);u.lang='es-ES';u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}
+}
+
+/* ---------- backgrounds ---------- */
+let theme='matrix',bt=0,layers=[],sparks=[];
+try{const s=localStorage.getItem('tecla-bg');if(s==='matrix'||s==='bowling'||s==='disco')theme=s;}catch(e){}
+
+function initBG(){
+  bg.width=W;bg.height=H;
+  bt=0;
+  sparks=Array.from({length:44},()=>({x:rand(0,W),y:rand(0,H*.7),ph:rand(0,TAU),s:rand(1,2.6)}));
+  if(theme!=='matrix'){stepBG(0);return;}
+  bctx.fillStyle='#000';bctx.fillRect(0,0,W,H);
+  const defs=[
+    {size:11,dens:1.7,sp:[5,9],col:'#0c8a30'},
+    {size:16,dens:1.1,sp:[4,8],col:'#18b946'},
+    {size:23,dens:.7,sp:[3,6],col:'#35f06a'}
+  ];
+  layers=defs.map(d=>{
+    const slots=Math.ceil(W/d.size),n=Math.ceil(slots*d.dens),cols=[];
+    for(let i=0;i<n;i++)cols.push({x:Math.floor(Math.random()*slots)*d.size,row:Math.floor(Math.random()*(H/d.size)),rate:rand(d.sp[0],d.sp[1]),acc:0});
+    return {...d,cols};
+  });
+  for(let i=0;i<260;i++)stepBG(1/30);
+}
+const CH='ABCDEFGHIJKLMNOPQRSTUVWXYZÑÁÉÍÓÚ';
+function stepBG(dt){
+  bt+=dt;
+  if(theme==='bowling'){drawBowling();return;}
+  if(theme==='disco'){drawDisco();return;}
+  bctx.fillStyle='rgba(0,0,0,0.035)';
+  bctx.fillRect(0,0,W,H);
+  for(const L of layers){
+    bctx.font='bold '+L.size+'px Consolas,"Courier New",monospace';
+    bctx.fillStyle=L.col;
+    for(const c of L.cols){
+      c.acc+=c.rate*dt;
+      while(c.acc>=1){
+        c.acc-=1;c.row++;
+        bctx.fillText(CH[(Math.random()*CH.length)|0],c.x,c.row*L.size);
+        if(c.row*L.size>H+L.size*2&&Math.random()>.15)c.row=-Math.floor(Math.random()*25);
+      }
+    }
+  }
+}
+
+/* Neon bowling alley: perspective lane, glowing pins, a ball that rolls and strikes */
+function drawBowling(){
+  const g=bctx,t=bt,cx=W/2,y0=H*.36,tHW=W*.12,bHW=W*.46;
+  const hwAt=y=>lerp(tHW,bHW,(y-y0)/(H-y0));
+  const LX=(y,u)=>cx+u*hwAt(y);
+  g.save();
+  g.globalAlpha=1;g.shadowBlur=0;
+  let gr=g.createLinearGradient(0,0,0,H);
+  gr.addColorStop(0,'#12002b');gr.addColorStop(.45,'#1d0440');gr.addColorStop(1,'#07001a');
+  g.fillStyle=gr;g.fillRect(0,0,W,H);
+  const wg=g.createRadialGradient(cx,y0,0,cx,y0,W*.5);
+  wg.addColorStop(0,'rgba(255,47,208,.35)');wg.addColorStop(1,'rgba(255,47,208,0)');
+  g.fillStyle=wg;g.fillRect(0,0,W,H);
+  // ceiling neon tubes
+  g.lineWidth=3;
+  for(let i=0;i<3;i++){
+    const y=H*(.05+i*.06),col=i%2?'#2fe9ff':'#ff2fd0';
+    g.strokeStyle=col;g.shadowColor=col;g.shadowBlur=14;
+    g.globalAlpha=.55+.25*Math.sin(t*2+i*1.7);
+    g.beginPath();g.moveTo(W*.08+i*W*.04,y);g.lineTo(W*.92-i*W*.04,y);g.stroke();
+  }
+  g.globalAlpha=1;g.shadowBlur=0;
+  // gutters
+  g.fillStyle='#06001a';
+  for(const s of[-1,1]){
+    g.beginPath();g.moveTo(LX(y0,s),y0);g.lineTo(LX(y0,s*1.22),y0);g.lineTo(LX(H,s*1.22),H);g.lineTo(LX(H,s),H);g.closePath();g.fill();
+  }
+  // lane
+  const lg=g.createLinearGradient(0,y0,0,H);
+  lg.addColorStop(0,'#4a2275');lg.addColorStop(1,'#1a0a35');
+  g.fillStyle=lg;g.beginPath();
+  g.moveTo(LX(y0,-1),y0);g.lineTo(LX(y0,1),y0);g.lineTo(LX(H,1),H);g.lineTo(LX(H,-1),H);g.closePath();g.fill();
+  // boards
+  g.strokeStyle='rgba(255,255,255,.10)';g.lineWidth=1;
+  for(let u=-.8;u<=.81;u+=.2){g.beginPath();g.moveTo(LX(y0,u),y0);g.lineTo(LX(H,u),H);g.stroke();}
+  // light bands sliding toward the player
+  for(let k=0;k<5;k++){
+    const s=(t*.22+k/5)%1,y=y0+s*s*(H-y0);
+    g.strokeStyle='rgba(47,233,255,'+(.05+.18*s)+')';g.lineWidth=1+2*s;
+    g.beginPath();g.moveTo(LX(y,-1),y);g.lineTo(LX(y,1),y);g.stroke();
+  }
+  // lane arrows
+  g.fillStyle='rgba(255,47,208,.38)';
+  for(let i=-3;i<=3;i++){
+    const ya=y0+(H-y0)*(.45+(3-Math.abs(i))*.03),h=(H-y0)*.1,wd=hwAt(ya)*.06,x=LX(ya,i*.22);
+    g.beginPath();g.moveTo(x,ya-h);g.lineTo(x-wd,ya+h*.5);g.lineTo(x+wd,ya+h*.5);g.closePath();g.fill();
+  }
+  // glowing lane edges
+  g.lineWidth=3;
+  for(const s of[-1,1]){
+    const col=s<0?'#ff2fd0':'#2fe9ff';
+    g.strokeStyle=col;g.shadowColor=col;g.shadowBlur=14;
+    g.beginPath();g.moveTo(LX(y0,s),y0);g.lineTo(LX(H,s),H);g.stroke();
+  }
+  g.shadowBlur=0;
+  // pins + ball (8 second cycle)
+  const ph=t%8,pinH=H*.075;
+  const frontY=y0+3+3*H*.02;
+  const pinA=ph<3?1:ph<4.5?1-(ph-3)/1.5:ph<5.5?0:ph<6.5?ph-5.5:1;
+  const sk=ph>=3&&ph<4.5?(ph-3)/1.5:0;
+  let id=0;
+  if(pinA>0){
+    for(let r=0;r<4;r++){
+      const n=4-r;
+      for(let i=0;i<n;i++,id++){
+        const dirx=((id*37)%11-5)/5;
+        const x=cx+(i-(n-1)/2)*tHW*.42+dirx*sk*W*.12;
+        const y=y0+3+r*H*.02-sk*H*.12*(.4+((id*13)%7)/7);
+        g.save();g.translate(x,y);g.rotate(sk*dirx*3);g.globalAlpha=pinA;
+        g.shadowColor='#2fe9ff';g.shadowBlur=10;
+        g.fillStyle='#f4f0ff';
+        g.beginPath();g.ellipse(0,-pinH*.45,pinH*.17,pinH*.45,0,0,TAU);g.fill();
+        g.beginPath();g.arc(0,-pinH*.95,pinH*.12,0,TAU);g.fill();
+        g.shadowBlur=0;g.fillStyle='#ff2f5a';g.fillRect(-pinH*.15,-pinH*.62,pinH*.3,pinH*.07);
+        g.restore();
+      }
+    }
+  }
+  if(ph<3){
+    const p=ph/3,q=Math.pow(p,.9);
+    const y=lerp(H*1.02,frontY,q),r=lerp(H*.065,H*.012,q),x=LX(y,.18*Math.sin(p*2.5)*(1-p));
+    const bgd=g.createRadialGradient(x-r*.3,y-r*.3,r*.1,x,y,r);
+    bgd.addColorStop(0,'#ff9bf0');bgd.addColorStop(.6,'#c0189e');bgd.addColorStop(1,'#4a0a5a');
+    g.shadowColor='#ff2fd0';g.shadowBlur=18;g.fillStyle=bgd;
+    g.beginPath();g.arc(x,y,r,0,TAU);g.fill();g.shadowBlur=0;
+  }
+  if(ph>=3&&ph<4.5){
+    g.font='bold '+Math.round(H*.1)+'px Consolas,"Courier New",monospace';
+    g.textAlign='center';g.textBaseline='middle';
+    g.globalAlpha=Math.max(0,1-(ph-3)/1.5)*(.7+.3*Math.sin(t*30));
+    g.shadowColor='#ffd84a';g.shadowBlur=22;g.fillStyle='#ffd84a';
+    g.fillText('STRIKE!',cx,H*.2);
+  }
+  g.restore();
+}
+
+/* Disco party: mirror ball, sweeping colored beams, flashing dance floor */
+function drawDisco(){
+  const g=bctx,t=bt,bx=W/2,r=Math.max(34,Math.min(70,Math.min(W,H)*.12)),by=r*1.5+10;
+  g.save();
+  g.globalAlpha=1;g.shadowBlur=0;g.globalCompositeOperation='source-over';
+  const bgd=g.createRadialGradient(bx,by,0,bx,by,Math.max(W,H));
+  bgd.addColorStop(0,'#2e0b52');bgd.addColorStop(1,'#07000f');
+  g.fillStyle=bgd;g.fillRect(0,0,W,H);
+  // dance floor
+  const floorTop=H*.68,s=Math.max(28,W/22);
+  g.globalAlpha=.6;
+  for(let j=0,y=floorTop;y<H;j++,y+=s){
+    for(let i=0,x=0;x<W;i++,x+=s){
+      const b=Math.sin(t*2+i*.7+j*1.3)*.5+.5;
+      g.fillStyle='hsl('+((t*60+i*23+j*41)%360)+',90%,'+(18+32*b)+'%)';
+      g.fillRect(x+1,y+1,s-2,s-2);
+    }
+  }
+  g.globalAlpha=1;
+  // light beams
+  g.globalCompositeOperation='lighter';
+  const L=Math.hypot(W,H);
+  for(let k=0;k<7;k++){
+    const ang=Math.PI/2+Math.sin(t*.8+k*.9)*1.0,sp=.07,hue=(t*40+k*52)%360;
+    const bm=g.createLinearGradient(bx,by,bx+Math.cos(ang)*L,by+Math.sin(ang)*L);
+    bm.addColorStop(0,'hsla('+hue+',100%,60%,.28)');bm.addColorStop(1,'hsla('+hue+',100%,60%,0)');
+    g.fillStyle=bm;g.beginPath();g.moveTo(bx,by);
+    g.lineTo(bx+Math.cos(ang-sp)*L,by+Math.sin(ang-sp)*L);
+    g.lineTo(bx+Math.cos(ang+sp)*L,by+Math.sin(ang+sp)*L);
+    g.closePath();g.fill();
+  }
+  // sparkles
+  for(const p of sparks){
+    const a=Math.max(0,Math.sin(t*3+p.ph));
+    g.fillStyle='rgba(255,255,255,'+(a*.8)+')';
+    g.fillRect(p.x,p.y,p.s,p.s);
+  }
+  g.globalCompositeOperation='source-over';
+  // ball halo + string
+  const halo=g.createRadialGradient(bx,by,r*.8,bx,by,r*2.6);
+  halo.addColorStop(0,'rgba(255,255,255,.35)');halo.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=halo;g.beginPath();g.arc(bx,by,r*2.6,0,TAU);g.fill();
+  g.strokeStyle='#999';g.lineWidth=2;g.beginPath();g.moveTo(bx,0);g.lineTo(bx,by-r);g.stroke();
+  // mirror ball
+  g.fillStyle='#4a4a58';g.beginPath();g.arc(bx,by,r,0,TAU);g.fill();
+  const N=14;
+  for(let lat=-4;lat<=4;lat++){
+    const th=lat*Math.PI/10;
+    for(let lon=0;lon<N;lon++){
+      const la=lon*(TAU/N)+t*.9,z=Math.cos(th)*Math.cos(la);
+      if(z<=0)continue;
+      const x=bx+r*Math.cos(th)*Math.sin(la),y=by+r*Math.sin(th),sz=r*.22*z+1;
+      const b=60+40*Math.sin(t*5+lat*3+lon*2);
+      g.fillStyle='hsl('+((lat*30+lon*20+t*30)%360)+',30%,'+b+'%)';
+      g.fillRect(x-sz/2,y-sz/2,sz,sz*.9);
+    }
+  }
+  g.restore();
+}
+
+/* background picker + frame colors */
+const FRAMES={
+  matrix:{c:'#39ff6a',s:'0 0 26px rgba(57,255,106,.45),inset 0 0 40px rgba(57,255,106,.12)'},
+  bowling:{c:'#ff2fd0',s:'0 0 26px rgba(255,47,208,.5),inset 0 0 40px rgba(47,233,255,.14)'},
+  disco:{c:'#ffd84a',s:'0 0 26px rgba(255,216,74,.45),inset 0 0 40px rgba(255,80,200,.14)'}
+};
+function setTheme(name){
+  if(!FRAMES[name])name='matrix';
+  theme=name;
+  $('bgSel').value=name;
+  wrap.style.borderColor=FRAMES[name].c;
+  wrap.style.boxShadow=FRAMES[name].s;
+  try{localStorage.setItem('tecla-bg',name);}catch(e){}
+  initBG();
+}
+$('bgSel').onchange=()=>{setTheme($('bgSel').value);$('bgSel').blur();};
+
+/* ---------- game logic ---------- */
+function fx(text,x,y,color,size=18,life=1.4,vy=-30){fxs.push({text,x,y,color,size,life,max:life,vy});}
+function spawn(){
+  const L=curLevel();
+  const source=reviewMode?reviewQueue:(bossMode?bossPool:L.words);
+  let pool=source.filter(p=>!words.some(w=>w.es===p[0])&&!recent.includes(p[0]));
+  if(!pool.length)pool=source.filter(p=>!words.some(w=>w.es===p[0]));
+  if(!pool.length){if(reviewMode){gameOver();}return;}
+  if(!pool.length)return;
+  const p=pool[(Math.random()*pool.length)|0];
+  recent.push(p[0]);if(recent.length>5)recent.shift();
+  ctx.font=FONT;let w=ctx.measureText(p[0]).width;
+  if(hint){ctx.font=HINT;w=Math.max(w,ctx.measureText('= '+p[1]).width);}
+  w+=30;
+  let fxr=Math.random();
+  for(let i=0;i<10;i++){
+    const t=Math.random(),x=10+t*Math.max(0,W-w-20);
+    fxr=t;
+    if(!words.some(o=>o.y<100&&Math.abs(px(o)-x)<Math.max(o.w,w)+10))break;
+  }
+  const limit=currentTimeLimit();words.push({es:p[0],en:p[1],fx:fxr,y:-wh(),typed:0,w,sm:rand(.9,1.1),timeLeft:limit,timeMax:limit});
+}
+function match(exp,c){
+  exp=exp.toLowerCase();
+  if(exp===c)return true;
+  return !strict&&base(exp)===c;
+}
+function handleChar(c){
+  keys++;
+  let t=target;
+  if(!t){
+    const cand=words.filter(w=>match(w.es[0],c));
+    t=cand.length?cand.reduce((a,b)=>b.y>a.y?b:a):(words.length?words.reduce((a,b)=>b.y>a.y?b:a):null);
+    if(t)target=t;
+  }
+  if(t&&match(t.es[t.typed],c)){
+    t.typed++;okKeys++;streak++;
+    tone(620+Math.min(streak,24)*14,.06,'triangle',.05);
+    if(t.typed>=t.es.length)complete(t);
+  }else if(t){
+    miss(t,true);
+  }else{
+    streak=0;shake=.18;tone(150,.14,'sawtooth',.04);
+  }
+}
+function complete(t){
+  correctTotal++;
+  const mult=1+Math.min(5,Math.floor(streak/5));
+  const bonus=streak>0&&streak%5===0?50:0;
+  const pts=t.es.length*10*mult+bonus;
+  score+=pts;
+  fx('+'+pts+(bonus?'  ¡RACHA! +50':''),px(t)+t.w/2,t.y,'#38e8ff',22);
+  learned.set(t.es,t.en);
+  learn(bonus?'¡RACHA '+streak+'!':'¡CORRECTO!',t.es.toUpperCase(),t.en,'=');
+  $('learnPanel').style.borderColor='#39ff6a';
+  say(t.es);
+  words.splice(words.indexOf(t),1);
+  if(target===t)target=null;
+  if(reviewMode){
+    reviewQueue=reviewQueue.filter(p=>p[0]!==t.es);
+    if(reviewQueue.length===0){
+      learn('¡REPASO COMPLETADO!','¡MUY BIEN!','You cleared your missed-word bank.');
+      setTimeout(()=>{if(state==='play')gameOver();},900);
+    }
+  }else if(bossMode){
+    bossRemaining--;
+    if(bossRemaining<=0){
+      bossMode=false;
+      if(lvl<LEVELS.length){
+        lvl++;
+        levelReady=true;
+        learn('¡NIVEL COMPLETADO!','NIVEL '+(lvl-1),'Study your words, then choose NEXT LEVEL.');
+        fx('LEVEL UNLOCKED!',W/2,H/2,'#39ff6a',30,2.4,-14);
+        finishLevel();
+      }else{
+        levelReady=false;
+        learn('¡TODOS LOS TEMAS COMPLETADOS!','¡ERES GENIAL!','You finished every level. Keep studying to remember the words.');
+        fx('¡TODOS LOS TEMAS COMPLETADOS!',W/2,H/2,'#39ff6a',26,2.4,-14);
+        finishLevel();
+      }
+      tone(523,.15,'triangle',.07);tone(659,.15,'triangle',.07,.12);tone(784,.25,'triangle',.07,.24);
+    }else{
+      learn('¡BOSS ROUND!',bossRemaining+' TO GO','Five review words. Faster timer!');
+    }
+  }else{
+    doneInLevel++;
+    if(doneInLevel>=PER_LEVEL){
+      doneInLevel=0;bossMode=true;bossRemaining=5;bossPool=curLevel().words.slice();
+      learn('¡BOSS ROUND!','5 WORD CHALLENGE','Review this level to unlock the next one.');
+      fx('¡BOSS ROUND!',W/2,H/2,'#ffd84a',34,2.4,-14);
+      tone(740,.12,'sawtooth',.07);tone(920,.18,'sawtooth',.06,.12);
+    }
+  }
+  hud();
+}
+function miss(w,typo=false){
+  if(!w)return;
+  words.splice(words.indexOf(w),1);
+  if(target===w)target=null;
+  lives--;streak=0;shake=.3;
+  missed.set(w.es,w.en);
+  learn(typo?'¡INCORRECTO!':'¡SE ACABÓ EL TIEMPO!',w.es.toUpperCase(),w.en,'=');
+  $('learnPanel').style.borderColor='#ff5f6d';
+  fx((typo?'✕ ':'TIME! ')+w.es,W/2,H-64,'#ff6b6b',22,1.8);
+  tone(110,.3,'square',.05);
+  hud();
+  if(lives<=0)gameOver();
+}
+function hud(){
+  $('sScore').textContent=score;
+  $('sLevel').textContent=lvl;$('sTopic').textContent=(bossMode?'BOSS · ':'')+curLevel().name;$('sProgress').textContent=reviewMode?'REVIEW':(bossMode?('BOSS '+(6-bossRemaining)+'/5'):(doneInLevel+'/'+PER_LEVEL));
+  $('sLives').textContent='♥'.repeat(Math.max(0,lives))+'♡'.repeat(Math.max(0,5-lives));
+  $('sStreak').textContent=streak;
+  $('sWpm').textContent=playTime>3?Math.round((okKeys/5)/(playTime/60)):0;
+  $('sAcc').textContent=(keys?Math.round(okKeys/keys*100):100)+'%';$('sTimer').textContent=currentTimeLimit().toFixed(1)+'s';
+}
+function update(dt){
+  playTime+=dt;
+  const L=curLevel();
+  spawnT-=dt;
+  if(words.length===0||(spawnT<=0&&words.length<L.max)){spawn();spawnT=L.gap*rand(.85,1.15);}
+  const sp=curSpeed();
+  for(const w of words.slice()){
+    w.timeLeft-=dt;
+    w.y+=sp*w.sm*dt;
+    if(w.timeLeft<=0||w.y+wh()>H-4)miss(w,false);
+    if(state!=='play')return;
+  }
+  shake=Math.max(0,shake-dt);
+  for(const f of fxs){f.life-=dt;f.y+=f.vy*dt;}
+  fxs=fxs.filter(f=>f.life>0);
+  hudT-=dt;if(hudT<=0){hud();hudT=.5;}
+}
+
+/* ---------- drawing ---------- */
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function render(){
+  ctx.save();
+  if(shake>0)ctx.translate(rand(-4,4),rand(-3,3));
+  ctx.drawImage(bg,0,0);
+  // danger line
+  ctx.fillStyle='rgba(255,70,90,.85)';ctx.shadowColor='#ff3b55';ctx.shadowBlur=14;
+  ctx.fillRect(0,H-4,W,3);ctx.shadowBlur=0;
+  for(const w of words){
+    const x=px(w),h=wh(),isT=w===target;
+    rr(x,w.y,w.w,h,10);
+    ctx.fillStyle='rgba(2,14,7,.86)';ctx.fill();
+    ctx.lineWidth=isT?3:1.5;
+    ctx.strokeStyle=isT?'#38e8ff':'rgba(57,255,106,.75)';
+    ctx.shadowColor=isT?'#38e8ff':'#39ff6a';ctx.shadowBlur=isT?16:8;ctx.stroke();ctx.shadowBlur=0;
+    const ratio=Math.max(0,w.timeLeft/w.timeMax);
+    ctx.fillStyle='rgba(255,255,255,.12)';ctx.fillRect(x+2,w.y+h-5,w.w-4,3);
+    ctx.fillStyle=ratio<.3?'#ff5f6d':'#38e8ff';ctx.fillRect(x+2,w.y+h-5,(w.w-4)*ratio,3);
+    ctx.textBaseline='middle';ctx.textAlign='left';ctx.font=FONT;
+    const ty=w.y+(hint?20:h/2),tx=x+15;
+    const done=w.es.slice(0,w.typed),rest=w.es.slice(w.typed);
+    ctx.fillStyle='#38e8ff';ctx.fillText(done,tx,ty);
+    const dw=ctx.measureText(done).width;
+    ctx.fillStyle='#ffffff';ctx.fillText(rest,tx+dw,ty);
+    if(hint){ctx.font=HINT;ctx.fillStyle='#ffd84a';ctx.fillText('= '+w.en,tx,w.y+42);}
+  }
+  ctx.textAlign='center';
+  for(const f of fxs){
+    ctx.globalAlpha=Math.max(0,Math.min(1,f.life/f.max*1.6));
+    ctx.font='bold '+f.size+'px "Segoe UI",system-ui,sans-serif';
+    ctx.fillStyle='rgba(0,0,0,.8)';ctx.fillText(f.text,f.x+2,f.y+2);
+    ctx.fillStyle=f.color;ctx.fillText(f.text,f.x,f.y);
+  }
+  ctx.globalAlpha=1;ctx.restore();
+}
+
+/* ---------- flow ---------- */
+function show(id,on){$(id).classList.toggle('show',on);}
+function readOpts(){hint=$('optHint').checked;voice=$('optVoice').checked;sfx=$('optSfx').checked;strict=$('optStrict').checked;}
+function start(){
+  readOpts();
+  lvl=+$('optLevel').value;levelReady=false;lives=5;score=0;streak=0;doneInLevel=0;playTime=0;keys=0;okKeys=0;correctTotal=0;bossMode=false;bossRemaining=0;bossPool=[];reviewMode=false;reviewQueue=[];
+  words=[];target=null;fxs=[];recent=[];learned=new Map();missed=new Map();spawnT=0;
+  learn('¡VAMOS!','TECLA','Type the falling letters and words');
+  $('learnPanel').style.borderColor='rgba(56,232,255,.55)';
+  show('menu',false);show('over',false);show('pause',false);
+  state='play';hud();
+  if(document.activeElement)document.activeElement.blur();
+}
+function finishLevel(){
+  studySourceLevel=Math.max(1,Math.min(LEVELS.length,lvl-1));
+  state='over';
+  $('overStats').textContent='Level completed! Score '+score+' · Accuracy '+(keys?Math.round(okKeys/keys*100):100)+'%';
+  fillResults();
+  show('over',true);
+}
+function fillResults(){
+  const fill=(id,map,bad)=>{
+    const box=$(id);box.innerHTML='';
+    map.forEach((en,es)=>{const c=document.createElement('span');c.className='chip'+(bad?' bad':'');const b=document.createElement('b');b.textContent=es;c.appendChild(b);c.appendChild(document.createTextNode(' = '+en));box.appendChild(c);});
+  };
+  fill('learned',learned,false);fill('missed',missed,true);
+  $('learnedBox').style.display=learned.size?'block':'none';
+  $('missedBox').style.display=missed.size?'block':'none';
+  $('btnReview').style.display=missed.size?'inline-block':'none';
+  $('btnNextLevel').style.display=levelReady?'inline-block':'none';
+}
+function gameOver(){
+  studySourceLevel=lvl;
+  state='over';
+  if(reviewMode)$('overStats').textContent='Review complete · '+learned.size+' words practiced';
+  else $('overStats').textContent='Score '+score+'  ·  Level '+lvl+'  ·  Accuracy '+(keys?Math.round(okKeys/keys*100):100)+'%  ·  '+(playTime>3?Math.round((okKeys/5)/(playTime/60)):0)+' WPM';
+  fillResults();
+  show('study',false);
+  show('over',true);
+}
+function startStudy(){
+  const bank=new Map();
+  // Include every word from this level, plus anything learned or missed during play.
+  const sourceLevel=LEVELS[Math.min(studySourceLevel,LEVELS.length)-1];
+  sourceLevel.words.forEach(([es,en])=>bank.set(es,en));
+  learned.forEach((en,es)=>bank.set(es,en));
+  missed.forEach((en,es)=>bank.set(es,en));
+  studyQueue=Array.from(bank.entries()).map(([es,en])=>({es,en}));
+  studyIndex=0;studyCorrect=0;studyExpired=false;
+  const mins=+$('optStudyTime').value;
+  studyLimit=mins===0?0:mins*60;studySeconds=studyLimit;
+  state='study';show('over',false);show('study',true);
+  $('studyAnswer').value='';$('studyFeedback').textContent='';
+  $('studyClock').textContent=studyLimit?formatClock(studySeconds):'∞';
+  renderStudyPrompt();
+  setTimeout(()=>$('studyAnswer').focus(),50);
+}
+function formatClock(sec){return Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0');}
+function renderStudyPrompt(){
+  if(studyIndex>=studyQueue.length){finishStudy();return;}
+  const item=studyQueue[studyIndex];
+  $('studyPrompt').textContent=item.es;
+  $('studyProgress').textContent='Word '+(studyIndex+1)+' of '+studyQueue.length+' · Correct '+studyCorrect;
+  $('studyAnswer').value='';$('studyFeedback').textContent='';
+  const el=$('studyPrompt');el.style.animation='none';void el.offsetWidth;el.style.animation='';
+  $('studyAnswer').focus();
+}
+function checkStudyAnswer(){
+  if(state!=='study')return;
+  const item=studyQueue[studyIndex],answer=$('studyAnswer').value.trim();
+  if(!answer){$('studyFeedback').textContent='Type the English meaning first.';return;}
+  if(base(answer.toLowerCase())===base(item.en.toLowerCase())){
+    studyCorrect++;learned.set(item.es,item.en);
+    $('studyFeedback').textContent='¡Correcto! '+item.es+' = '+item.en;
+    tone(700,.1,'triangle',.05);
+    studyIndex++;setTimeout(renderStudyPrompt,450);
+  }else{
+    $('studyFeedback').textContent='Not quite. Try again — think about the meaning.';
+    tone(150,.12,'sawtooth',.04);
+    $('studyAnswer').select();
+  }
+}
+function finishStudy(){
+  state='over';show('study',false);
+  $('overStats').textContent='Study complete · '+studyCorrect+' of '+studyQueue.length+' correct'+(studyLimit?' · Session time '+formatClock(Math.max(0,studyLimit-studySeconds)):'');
+  fillResults();show('over',true);
+  learn('¡BUEN TRABAJO!','STUDY COMPLETE',studyCorrect+' words practiced without a per-word timer.');
+}
+function exitStudy(){state='over';show('study',false);show('over',true);$('btnNextLevel').style.display=levelReady?'inline-block':'none';}
+function nextLevel(){
+  if(!levelReady||lvl>LEVELS.length)return;
+  levelReady=false;lives=5;doneInLevel=0;bossMode=false;bossRemaining=0;reviewMode=false;
+  words=[];target=null;fxs=[];recent=[];spawnT=0;correctTotal=0;
+  learn('¡SIGUIENTE NIVEL!','NIVEL '+lvl,curLevel().name);
+  show('over',false);show('study',false);state='play';hud();
+}
+function studyUpdate(dt){
+  if(studyLimit>0){
+    studySeconds=Math.max(0,studySeconds-dt);
+    $('studyClock').textContent=formatClock(studySeconds);
+    if(studySeconds<=0&&!studyExpired){
+      studyExpired=true;
+      $('studyFeedback').textContent='Your study session is complete. ¡Buen trabajo!';
+      setTimeout(()=>{if(state==='study')finishStudy();},500);
+    }
+  }
+}
+function pause(){if(state!=='play')return;state='paused';show('pause',true);}
+function resume(){if(state!=='paused')return;state='play';show('pause',false);}
+function toMenu(){state='menu';words=[];target=null;fxs=[];show('over',false);show('pause',false);show('menu',true);}
+
+function startReview(){
+  if(!missed.size)return;
+  readOpts();reviewQueue=Array.from(missed.entries()).map(([es,en])=>[es,en]);
+  reviewMode=true;bossMode=false;bossRemaining=0;lvl=Math.min(lvl,LEVELS.length);missed=new Map();
+  lives=5;score=0;streak=0;doneInLevel=0;playTime=0;keys=0;okKeys=0;correctTotal=0;
+  words=[];target=null;fxs=[];recent=[];learned=new Map();spawnT=0;
+  learn('REPASO','YOUR WORD BANK',reviewQueue.length+' words to practice');
+  show('menu',false);show('over',false);show('pause',false);state='play';hud();
+}
+$('btnStart').onclick=start;$('btnAgain').onclick=start;$('btnReview').onclick=startReview;
+$('btnStudy').onclick=startStudy;$('btnCheckStudy').onclick=checkStudyAnswer;
+$('btnSkipStudy').onclick=()=>{if(state==='study'){studyIndex++;renderStudyPrompt();}};
+$('btnExitStudy').onclick=exitStudy;$('btnNextLevel').onclick=nextLevel;
+$('studyAnswer').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();checkStudyAnswer();}});
+$('btnResume').onclick=resume;$('btnQuit').onclick=toMenu;$('btnMenu').onclick=toMenu;
+
+window.addEventListener('keydown',e=>{
+  if(state==='menu'){if(e.key==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();start();}return;}
+  if(state==='over'){if(e.key==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();start();}return;}
+  if(state==='paused'){if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();resume();}return;}
+  if(state==='study')return;
+  if(state!=='play')return;
+  if(e.key==='Escape'){e.preventDefault();pause();return;}
+  if(e.key==='Backspace'){e.preventDefault();if(target)miss(target,true);return;}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key.length!==1)return;
+  e.preventDefault();
+  handleChar(e.key.toLowerCase());
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+
+function resize(){
+  W=Math.max(320,wrap.clientWidth);
+  H=Math.max(180,Math.floor(wrap.clientHeight));
+  cv.width=W;cv.height=H;
+  initBG();
+}
+let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(resize,100);});
+if('ResizeObserver' in window){
+  const layoutObserver=new ResizeObserver(()=>resize());
+  layoutObserver.observe(wrap);
+  layoutObserver.observe($('top'));
+  layoutObserver.observe($('learnPanel'));
+}
+
+let last=performance.now();
+function frame(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  if(state!=='paused')stepBG(dt);
+  if(state==='play')update(dt);else if(state==='study')studyUpdate(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+$('bgSel').value=theme;
+wrap.style.borderColor=FRAMES[theme].c;wrap.style.boxShadow=FRAMES[theme].s;
+resize();hud();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
